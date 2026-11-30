@@ -44,6 +44,7 @@ public class SecurityConfig {
 			.authorizeHttpRequests(rotas -> rotas
 				.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
 				.requestMatchers("/actuator/health", "/error").permitAll()
+				.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(oauth -> oauth
 				.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
