@@ -3,15 +3,15 @@
 Plataforma de gestão de projetos e tarefas com quadro kanban e apontamento de horas.
 
 > **Status:** MVP em desenvolvimento. Já funcionam cadastro e login com JWT, perfis de acesso,
-> projetos com equipe e papéis, quadros kanban com tarefas, comentários e drag-and-drop, e apontamento
-> de horas com visão semanal e consolidado para o gestor.
+> projetos com equipe e papéis, quadros kanban com tarefas, comentários e drag-and-drop, apontamento
+> de horas com visão semanal e consolidado para o gestor, e dashboard com gráficos e exportação em CSV.
 
 ## Stack
 
 | Camada | Tecnologias |
 |---|---|
 | Back-end | Java 17, Spring Boot, Spring Security (JWT), Spring Data JPA, Flyway |
-| Front-end | Angular, Angular Material, Angular CDK |
+| Front-end | Angular, Angular Material, Angular CDK, Chart.js |
 | Banco | PostgreSQL 16 |
 | Infra | Docker, Docker Compose, GitHub Actions |
 | Testes | JUnit, Mockito, Testcontainers |
@@ -66,6 +66,8 @@ cd frontend && npm test -- --watch=false      # Vitest
   numa tela semanal com o total de cada dia ou direto no detalhe da tarefa. Limite diário configurável
   (12h por padrão), sem datas futuras, e só o autor edita. O gestor vê o consolidado por pessoa e por
   projeto em qualquer período.
+- **Dashboard:** tarefas por status, taxa de conclusão, tarefas atrasadas, horas por projeto e por dia,
+  com filtro de período e de projeto. Gestores exportam o relatório de horas em CSV (abre direto no Excel).
 
 A lista completa de rotas da API está no [README do back-end](backend/README.md).
 
@@ -76,7 +78,7 @@ A lista completa de rotas da API está no [README do back-end](backend/README.md
 - [x] Projetos e membros
 - [x] Quadros e tarefas com kanban (drag-and-drop)
 - [x] Apontamento de horas
-- [ ] Dashboard
+- [x] Dashboard
 - [ ] Testes, CI e deploy
 - [ ] Tempo real (WebSocket) e histórico de alterações
 
