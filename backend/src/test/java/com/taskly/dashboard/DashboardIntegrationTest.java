@@ -150,7 +150,7 @@ class DashboardIntegrationTest extends ApiIntegrationTest {
 		String csv = new String(resposta.getContentAsByteArray(), StandardCharsets.UTF_8);
 		String[] linhas = csv.split("\r\n");
 
-		assertThat(csv).startsWith("﻿Data;Projeto;Cliente;");
+		assertThat(csv).startsWith("\uFEFFData;Projeto;Cliente;");
 		assertThat(linhas).hasSize(4);
 		// Ordem: data, projeto, pessoa. Campo com ";" vai entre aspas e "=" no começo é neutralizado.
 		assertThat(linhas[1])
