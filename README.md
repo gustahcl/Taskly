@@ -1,5 +1,7 @@
 # Taskly
 
+[![CI](https://github.com/gustahcl/Taskly/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/gustahcl/Taskly/actions/workflows/ci.yml)
+
 Plataforma de gestão de projetos e tarefas com quadro kanban e apontamento de horas.
 
 > **Status:** MVP em desenvolvimento. Já funcionam cadastro e login com JWT, perfis de acesso,
@@ -51,9 +53,12 @@ antes de iniciar a API. Os demais usuários se cadastram pela tela e entram como
 Testes:
 
 ```bash
-cd backend && ./mvnw test                     # usa Testcontainers: precisa do Docker ligado
+cd backend && ./mvnw verify                   # usa Testcontainers (Docker ligado); cobertura em target/site/jacoco
 cd frontend && npm test -- --watch=false      # Vitest
 ```
+
+A cada push e pull request em `main` e `develop`, o GitHub Actions roda o build e os testes do back-end
+e do front-end ([workflow](.github/workflows/ci.yml)).
 
 ## Funcionalidades
 
