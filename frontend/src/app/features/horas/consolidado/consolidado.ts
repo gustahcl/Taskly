@@ -2,17 +2,20 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { debounceTime } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { mensagemDeErro } from '../../../core/auth/mensagem-erro';
+import { DashboardService, salvarArquivo } from '../../../core/dashboard/dashboard.service';
 import { fimDoMes, hojeIso, inicioDaSemana, inicioDoMes, somarDias } from '../../../core/horas/duracao';
 import { DuracaoPipe } from '../../../core/horas/duracao.pipe';
 import { Consolidado as Dados } from '../../../core/horas/horas.models';
@@ -47,6 +50,7 @@ export function periodoDoAtalho(atalho: Atalho, hoje: string): { inicio: string;
     DecimalPipe,
     DuracaoPipe,
     ReactiveFormsModule,
+    MatButtonModule,
     MatButtonToggleModule,
     MatFormFieldModule,
     MatIconModule,
@@ -61,6 +65,8 @@ export function periodoDoAtalho(atalho: Atalho, hoje: string): { inicio: string;
 export class Consolidado implements OnInit {
   private readonly service = inject(HorasService);
   private readonly projetosService = inject(ProjetosService);
+  private readonly dashboardService = inject(DashboardService);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
   private readonly admin = inject(AuthService).temPerfil('ADMIN');
 
@@ -76,6 +82,7 @@ export class Consolidado implements OnInit {
   protected readonly dados = signal<Dados | null>(null);
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
+  protected readonly exportando = signal(false);
 
   protected readonly maiorPorPessoa = computed(() => Math.max(1, ...(this.dados()?.porPessoa.map((p) => p.minutos) ?? [])));
   protected readonly maiorPorProjeto = computed(() =>
@@ -112,6 +119,21 @@ export class Consolidado implements OnInit {
   protected parcela(projetoId: number, minutos: number): number {
     const total = this.totalDoProjeto().get(projetoId) ?? 0;
     return total ? minutos / total : 0;
+  }
+
+  protected exportarCsv(): void {
+    const { inicio, fim, projetoId } = this.filtro.getRawValue();
+    this.exportando.set(true);
+    this.dashboardService.relatorioCsv({ inicio, fim, projetoId }).subscribe({
+      next: (arquivo) => {
+        salvarArquivo(arquivo);
+        this.exportando.set(false);
+      },
+      error: (erro: unknown) => {
+        this.snackBar.open(mensagemDeErro(erro, 'Não foi possível gerar o relatório.'), 'Fechar', { duration: 5000 });
+        this.exportando.set(false);
+      },
+    });
   }
 
   private carregar(): void {

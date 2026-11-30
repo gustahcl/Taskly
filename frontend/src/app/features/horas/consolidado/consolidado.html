@@ -1,6 +1,11 @@
 <header class="topo">
-  <h1>Consolidado de horas</h1>
-  <p class="subtitulo">Horas apontadas por pessoa e por projeto nos projetos que você gere.</p>
+  <div>
+    <h1>Consolidado de horas</h1>
+    <p class="subtitulo">Horas apontadas por pessoa e por projeto nos projetos que você gere.</p>
+  </div>
+  <button mat-stroked-button (click)="exportarCsv()" [disabled]="exportando() || !dados()?.linhas?.length">
+    <mat-icon>download</mat-icon> Exportar CSV
+  </button>
 </header>
 
 <form class="filtros" [formGroup]="filtro">

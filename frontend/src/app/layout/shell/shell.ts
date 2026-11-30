@@ -25,6 +25,7 @@ interface ItemMenu {
 
 const ITENS_MENU: ItemMenu[] = [
   { rota: '/', rotulo: 'Início', icone: 'home', perfis: [], exato: true },
+  { rota: '/dashboard', rotulo: 'Dashboard', icone: 'space_dashboard', perfis: [] },
   { rota: '/projetos', rotulo: 'Projetos', icone: 'folder', perfis: [] },
   { rota: '/horas', rotulo: 'Minhas horas', icone: 'schedule', perfis: [], exato: true },
   { rota: '/horas/consolidado', rotulo: 'Consolidado', icone: 'query_stats', perfis: ['ADMIN', 'GERENTE'] },

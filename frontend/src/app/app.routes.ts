@@ -27,6 +27,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/inicio/inicio').then((m) => m.Inicio),
       },
       {
+        path: 'dashboard',
+        title: 'Dashboard · Taskly',
+        loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard),
+      },
+      {
         path: 'projetos',
         loadChildren: () => import('./features/projetos/projetos.routes').then((m) => m.PROJETOS_ROUTES),
       },

@@ -1,0 +1,130 @@
+<header class="topo">
+  <div>
+    <h1>Dashboard</h1>
+    <p class="subtitulo">Andamento das tarefas e horas apontadas nos seus projetos.</p>
+  </div>
+  @if (podeExportar) {
+    <button mat-stroked-button (click)="exportarCsv()" [disabled]="exportando()">
+      <mat-icon>download</mat-icon> Exportar horas (CSV)
+    </button>
+  }
+</header>
+
+<form class="filtros" [formGroup]="filtro">
+  <mat-button-toggle-group [formControl]="atalho" aria-label="Período" hideSingleSelectionIndicator>
+    <mat-button-toggle value="7d">7 dias</mat-button-toggle>
+    <mat-button-toggle value="30d">30 dias</mat-button-toggle>
+    <mat-button-toggle value="mes">Este mês</mat-button-toggle>
+    <mat-button-toggle value="mes-passado">Mês passado</mat-button-toggle>
+  </mat-button-toggle-group>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>De</mat-label>
+    <input matInput type="date" formControlName="inicio" />
+  </mat-form-field>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Até</mat-label>
+    <input matInput type="date" formControlName="fim" />
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="projeto">
+    <mat-label>Projeto</mat-label>
+    <mat-select formControlName="projetoId">
+      <mat-option [value]="null">Todos os meus projetos</mat-option>
+      @for (p of projetos(); track p.id) {
+        <mat-option [value]="p.id">{{ p.nome }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+</form>
+
+@if (erro(); as mensagem) {
+  <p class="erro" role="alert">{{ mensagem }}</p>
+}
+@if (carregando()) {
+  <mat-progress-bar mode="indeterminate" />
+}
+
+@if (dados(); as d) {
+  <section class="numeros">
+    <div class="numero">
+      <span class="valor">{{ d.resumo.tarefas }}</span>
+      <span class="legenda">tarefas em {{ d.resumo.projetos }} {{ d.resumo.projetos === 1 ? 'projeto' : 'projetos' }}</span>
+    </div>
+    <div class="numero">
+      <span class="valor">{{ taxa() | percent: '1.0-0' }}</span>
+      <span class="legenda">concluídas ({{ d.resumo.concluidas }})</span>
+    </div>
+    <div class="numero" [class.alerta]="d.resumo.atrasadas > 0">
+      <span class="valor">{{ d.resumo.atrasadas }}</span>
+      <span class="legenda">{{ d.resumo.atrasadas === 1 ? 'tarefa atrasada' : 'tarefas atrasadas' }}</span>
+    </div>
+    <div class="numero">
+      <span class="valor">{{ d.resumo.minutosNoPeriodo | duracao }}</span>
+      <span class="legenda">apontadas de {{ d.inicio | date: 'dd/MM' }} a {{ d.fim | date: 'dd/MM/yyyy' }}</span>
+    </div>
+  </section>
+
+  @if (d.resumo.projetos === 0) {
+    <div class="vazio">
+      <mat-icon>space_dashboard</mat-icon>
+      <p>Você ainda não participa de nenhum projeto.</p>
+      <a mat-flat-button routerLink="/projetos">Ver projetos</a>
+    </div>
+  } @else {
+    <div class="paineis">
+      <section class="painel">
+        <h2>Tarefas por status</h2>
+        @if (d.resumo.tarefas === 0) {
+          <p class="sem-dados">Nenhuma tarefa cadastrada.</p>
+        } @else {
+          <app-grafico [config]="graficoStatus()" descricao="Gráfico de rosca com a quantidade de tarefas por status" />
+        }
+      </section>
+
+      <section class="painel">
+        <h2>Horas por projeto</h2>
+        @if (d.horasPorProjeto.length === 0) {
+          <p class="sem-dados">Nenhuma hora apontada no período.</p>
+        } @else {
+          <app-grafico
+            [config]="graficoProjetos()"
+            [style.--altura-grafico.px]="alturaProjetos()"
+            descricao="Gráfico de barras com as horas apontadas em cada projeto"
+          />
+        }
+      </section>
+
+      <section class="painel largo">
+        <h2>Horas por dia</h2>
+        <app-grafico [config]="graficoDias()" descricao="Gráfico de linha com as horas apontadas em cada dia do período" />
+      </section>
+
+      <section class="painel largo">
+        <h2>
+          Tarefas atrasadas
+          @if (d.resumo.atrasadas > d.atrasadas.length) {
+            <small>mostrando {{ d.atrasadas.length }} de {{ d.resumo.atrasadas }}</small>
+          }
+        </h2>
+        @if (d.atrasadas.length === 0) {
+          <p class="sem-dados"><mat-icon>check_circle</mat-icon> Nenhuma tarefa atrasada.</p>
+        } @else {
+          <ul class="atrasadas">
+            @for (t of d.atrasadas; track t.id) {
+              <li>
+                <a [routerLink]="['/projetos', t.projetoId, 'quadros', t.quadroId]" class="titulo">{{ t.titulo }}</a>
+                <span class="detalhe">{{ t.projetoNome }} · {{ t.coluna }} · {{ t.responsavel ?? 'Sem responsável' }}</span>
+                <span class="prioridade prioridade-{{ t.prioridade }}">{{ nomesPrioridade[t.prioridade] }}</span>
+                <span class="atraso">
+                  {{ t.diasDeAtraso }} {{ t.diasDeAtraso === 1 ? 'dia' : 'dias' }}
+                  <small>prazo {{ t.prazo | date: 'dd/MM' }}</small>
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  }
+}
