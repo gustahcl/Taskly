@@ -12,4 +12,11 @@ public interface ProjetoRepository extends JpaRepository<Projeto, Long>, JpaSpec
 	@Query("select m.projeto.id from MembroProjeto m where m.usuario.id = :usuarioId and m.papel = com.taskly.projeto.PapelProjeto.GESTOR")
 	List<Long> geridosPor(Long usuarioId);
 
+	/** Ids dos projetos em que o usuário é membro (qualquer papel). */
+	@Query("select m.projeto.id from MembroProjeto m where m.usuario.id = :usuarioId")
+	List<Long> comMembro(Long usuarioId);
+
+	@Query("select p.id from Projeto p")
+	List<Long> todosOsIds();
+
 }

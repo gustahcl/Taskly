@@ -100,8 +100,24 @@ tarefas, não passa do limite diário (12h por padrão). Só quem apontou pode e
 | `PUT` / `DELETE` | `/api/apontamentos/{id}` | autor | Edita ou exclui o apontamento |
 | `GET` | `/api/apontamentos/meus?inicio=&fim=` | autenticado | Suas horas no período, com o total de cada dia. Sem datas: semana atual |
 | `GET` | `/api/apontamentos/consolidado?inicio=&fim=&projetoId=` | gestor | Horas por pessoa e por projeto nos projetos que você gere (ADMIN: todos) |
+| `GET` | `/api/apontamentos/relatorio.csv?inicio=&fim=&projetoId=` | gestor | Mesmo escopo do consolidado, um apontamento por linha, em CSV |
 
 Os períodos têm no máximo 366 dias. Excluir uma tarefa exclui também as horas apontadas nela.
+O CSV usa `;` como separador, vírgula decimal e BOM UTF-8, para abrir direto no Excel em português.
+
+## Dashboard
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| `GET` | `/api/dashboard?inicio=&fim=&projetoId=` | autenticado | Indicadores dos projetos de que você participa (ADMIN: todos) |
+
+A resposta traz um resumo (projetos, tarefas, concluídas, atrasadas e horas no período), tarefas por
+status, horas por projeto, horas por dia e as 10 tarefas mais atrasadas. Sem datas, o período é dos
+últimos 30 dias. O período vale para as horas; tarefas e atrasos mostram a situação atual.
+
+- **Status** é o nome da coluna do kanban; colunas com o mesmo nome em quadros diferentes são somadas.
+- **Concluída** é a tarefa que está na última coluna do seu quadro.
+- **Atrasada** é a tarefa com prazo anterior a hoje que ainda não está na última coluna.
 
 ## Erros
 

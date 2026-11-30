@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -29,6 +28,7 @@ import com.taskly.apontamento.ApontamentoDtos.TotalPorPessoa;
 import com.taskly.apontamento.ApontamentoDtos.TotalPorProjeto;
 import com.taskly.apontamento.ApontamentoRepository.HorasPorProjetoEPessoa;
 import com.taskly.common.AcessoNegadoException;
+import com.taskly.common.Periodo;
 import com.taskly.common.RecursoNaoEncontradoException;
 import com.taskly.common.RegraDeNegocioException;
 import com.taskly.common.UsuarioLogado;
@@ -52,9 +52,6 @@ import com.taskly.usuario.UsuarioRepository;
 @Service
 @EnableConfigurationProperties(HorasProperties.class)
 public class ApontamentoService {
-
-	/** Maior período aceito nas consultas, para não varrer a base inteira por engano. */
-	static final int MAX_DIAS_CONSULTA = 366;
 
 	private static final DateTimeFormatter DATA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -122,20 +119,18 @@ public class ApontamentoService {
 	/** Apontamentos do usuário logado no período; sem datas, a semana atual (segunda a domingo). */
 	@Transactional(readOnly = true)
 	public MinhasHoras minhas(UsuarioLogado usuario, LocalDate inicio, LocalDate fim) {
-		LocalDate[] periodo = periodo(inicio, fim);
+		Periodo periodo = periodo(inicio, fim);
 		List<ApontamentoResponse> apontamentos = apontamentoRepository
-			.doUsuarioNoPeriodo(usuario.id(), periodo[0], periodo[1]).stream()
+			.doUsuarioNoPeriodo(usuario.id(), periodo.inicio(), periodo.fim()).stream()
 			.map(a -> ApontamentoResponse.de(a, true))
 			.toList();
 
 		Map<LocalDate, Long> porDia = new LinkedHashMap<>();
-		for (LocalDate dia = periodo[0]; !dia.isAfter(periodo[1]); dia = dia.plusDays(1)) {
-			porDia.put(dia, 0L);
-		}
+		periodo.dias().forEach(dia -> porDia.put(dia, 0L));
 		apontamentos.forEach(a -> porDia.merge(a.data(), (long) a.minutos(), Long::sum));
 		List<TotalDoDia> dias = porDia.entrySet().stream().map(e -> new TotalDoDia(e.getKey(), e.getValue())).toList();
 		long total = porDia.values().stream().mapToLong(Long::longValue).sum();
-		return new MinhasHoras(periodo[0], periodo[1], propriedades.limiteDiarioEmMinutos(), total, dias,
+		return new MinhasHoras(periodo.inicio(), periodo.fim(), propriedades.limiteDiarioEmMinutos(), total, dias,
 				apontamentos);
 	}
 
@@ -145,24 +140,47 @@ public class ApontamentoService {
 	 */
 	@Transactional(readOnly = true)
 	public Consolidado consolidado(UsuarioLogado usuario, LocalDate inicio, LocalDate fim, Long projetoId) {
-		LocalDate[] periodo = periodo(inicio, fim);
+		Periodo periodo = periodo(inicio, fim);
 		List<HorasPorProjetoEPessoa> linhas;
-		if (projetoId != null) {
-			projetoService.buscarGerenciavel(projetoId, usuario);
-			linhas = apontamentoRepository.consolidado(periodo[0], periodo[1], List.of(projetoId));
-		}
-		else if (usuario.admin()) {
-			linhas = apontamentoRepository.consolidado(periodo[0], periodo[1]);
+		if (projetoId == null && usuario.admin()) {
+			linhas = apontamentoRepository.consolidado(periodo.inicio(), periodo.fim());
 		}
 		else {
-			List<Long> geridos = projetoRepository.geridosPor(usuario.id());
-			linhas = geridos.isEmpty() ? List.of()
-					: apontamentoRepository.consolidado(periodo[0], periodo[1], geridos);
+			List<Long> projetos = gerenciaveis(usuario, projetoId);
+			linhas = projetos.isEmpty() ? List.of()
+					: apontamentoRepository.consolidado(periodo.inicio(), periodo.fim(), projetos);
 		}
 		return consolidar(periodo, linhas);
 	}
 
-	private static Consolidado consolidar(LocalDate[] periodo, List<HorasPorProjetoEPessoa> linhas) {
+	/**
+	 * Apontamentos detalhados do período para o relatório em CSV, com o mesmo escopo do consolidado:
+	 * os projetos que o usuário gere (ADMIN: todos), ou só o {@code projetoId} informado.
+	 */
+	@Transactional(readOnly = true)
+	public Relatorio relatorio(UsuarioLogado usuario, LocalDate inicio, LocalDate fim, Long projetoId) {
+		Periodo periodo = periodo(inicio, fim);
+		List<Long> projetos = projetoId == null && usuario.admin() ? projetoRepository.todosOsIds()
+				: gerenciaveis(usuario, projetoId);
+		List<Apontamento> apontamentos = projetos.isEmpty() ? List.of()
+				: apontamentoRepository.relatorio(periodo.inicio(), periodo.fim(), projetos);
+		return new Relatorio(periodo, apontamentos);
+	}
+
+	/** Período e apontamentos do relatório (entidades já com tarefa, quadro, projeto e usuário carregados). */
+	public record Relatorio(Periodo periodo, List<Apontamento> apontamentos) {
+	}
+
+	/** O projeto informado (se o usuário puder geri-lo) ou todos os que ele gere. */
+	private List<Long> gerenciaveis(UsuarioLogado usuario, Long projetoId) {
+		if (projetoId != null) {
+			projetoService.buscarGerenciavel(projetoId, usuario);
+			return List.of(projetoId);
+		}
+		return projetoRepository.geridosPor(usuario.id());
+	}
+
+	private static Consolidado consolidar(Periodo periodo, List<HorasPorProjetoEPessoa> linhas) {
 		Map<Long, TotalPorPessoa> pessoas = new LinkedHashMap<>();
 		Map<Long, TotalPorProjeto> projetos = new LinkedHashMap<>();
 		List<Linha> detalhe = new ArrayList<>();
@@ -183,7 +201,7 @@ public class ApontamentoService {
 		List<TotalPorProjeto> porProjeto = projetos.values().stream()
 			.sorted(Comparator.comparingLong(TotalPorProjeto::minutos).reversed().thenComparing(TotalPorProjeto::nome))
 			.toList();
-		return new Consolidado(periodo[0], periodo[1], total, porPessoa, porProjeto, detalhe);
+		return new Consolidado(periodo.inicio(), periodo.fim(), total, porPessoa, porProjeto, detalhe);
 	}
 
 	/** Data não pode ser futura e o dia não pode passar do limite (contando os outros apontamentos do dia). */
@@ -215,24 +233,13 @@ public class ApontamentoService {
 		return apontamento;
 	}
 
-	private LocalDate[] periodo(LocalDate inicio, LocalDate fim) {
-		if (inicio == null && fim == null) {
-			inicio = hoje().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-			fim = inicio.plusDays(6);
-		}
-		else if (inicio == null || fim == null) {
-			throw new RegraDeNegocioException("Informe as duas datas do período (inicio e fim)");
-		}
-		if (fim.isBefore(inicio)) {
-			throw new RegraDeNegocioException("O fim do período não pode ser anterior ao início");
-		}
-		if (ChronoUnit.DAYS.between(inicio, fim) >= MAX_DIAS_CONSULTA) {
-			throw new RegraDeNegocioException("O período pode ter no máximo " + MAX_DIAS_CONSULTA + " dias");
-		}
-		return new LocalDate[] { inicio, fim };
+	/** Sem datas, a semana atual (segunda a domingo). */
+	private Periodo periodo(LocalDate inicio, LocalDate fim) {
+		LocalDate segunda = hoje().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+		return Periodo.de(inicio, fim, new Periodo(segunda, segunda.plusDays(6)));
 	}
 
-	private LocalDate hoje() {
+		private LocalDate hoje() {
 		return LocalDate.ofInstant(clock.instant(), propriedades.fuso());
 	}
 

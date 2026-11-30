@@ -56,6 +56,31 @@ public interface ApontamentoRepository extends JpaRepository<Apontamento, Long> 
 			order by p.nome, u.nome""")
 	List<HorasPorProjetoEPessoa> consolidado(LocalDate inicio, LocalDate fim, Collection<Long> projetos);
 
+	/** Total apontado em cada dia do período, nos projetos informados (dias sem horas não aparecem). */
+	@Query("""
+			select a.data as data, sum(a.minutos) as minutos
+			from Apontamento a join a.tarefa t join t.coluna c join c.quadro q
+			where a.data between :inicio and :fim and q.projeto.id in :projetos
+			group by a.data
+			order by a.data""")
+	List<HorasPorDia> porDia(LocalDate inicio, LocalDate fim, Collection<Long> projetos);
+
+	/** Apontamentos do período nos projetos informados, com tudo que o relatório em CSV precisa. */
+	@Query("""
+			select a from Apontamento a
+			join fetch a.usuario u join fetch a.tarefa t join fetch t.coluna c join fetch c.quadro q join fetch q.projeto p
+			where a.data between :inicio and :fim and p.id in :projetos
+			order by a.data, p.nome, u.nome, a.id""")
+	List<Apontamento> relatorio(LocalDate inicio, LocalDate fim, Collection<Long> projetos);
+
+	interface HorasPorDia {
+
+		LocalDate getData();
+
+		long getMinutos();
+
+	}
+
 	interface HorasPorProjetoEPessoa {
 
 		Long getProjetoId();
