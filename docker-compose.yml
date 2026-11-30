@@ -1,3 +1,6 @@
+# Desenvolvimento: `docker compose up -d` sobe só o PostgreSQL.
+# Aplicação completa: `docker compose --profile app up -d --build` sobe também a API e o front
+# (http://localhost:8081, ou a porta em WEB_PORT).
 services:
   postgres:
     image: postgres:16-alpine
@@ -16,6 +19,37 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  api:
+    profiles: [app]
+    build: ./backend
+    container_name: taskly-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-taskly}
+      DB_USER: ${DB_USER:-taskly}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no arquivo .env}
+      TASKLY_ADMIN_EMAIL: ${TASKLY_ADMIN_EMAIL:-}
+      TASKLY_ADMIN_SENHA: ${TASKLY_ADMIN_SENHA:-}
+
+  web:
+    profiles: [app]
+    build: ./frontend
+    container_name: taskly-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8080
+    ports:
+      - "${WEB_PORT:-8081}:80"
 
 volumes:
   taskly-pgdata:
