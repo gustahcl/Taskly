@@ -8,6 +8,40 @@ Plataforma de gestão de projetos e tarefas com quadro kanban e apontamento de h
 > projetos com equipe e papéis, quadros kanban com tarefas, comentários e drag-and-drop, apontamento
 > de horas com visão semanal e consolidado para o gestor, e dashboard com gráficos e exportação em CSV.
 
+## O problema
+
+Equipes pequenas e consultorias costumam espalhar o trabalho entre um quadro de tarefas, uma planilha
+de horas e relatórios montados à mão no fim do mês. O Taskly junta as três coisas: as tarefas vivem
+num kanban por projeto, as horas são apontadas na própria tarefa, e o gestor enxerga andamento, atrasos
+e horas por pessoa e por projeto num só lugar, com exportação para o Excel.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    U([Navegador]) -->|HTTPS| W
+
+    subgraph web [Front-end · container Nginx]
+        W[Angular SPA<br/>Material + Chart.js]
+    end
+
+    subgraph api [API · container Spring Boot]
+        direction TB
+        S[Spring Security<br/>JWT stateless] --> C[Controllers REST<br/>+ OpenAPI]
+        C --> SV[Serviços<br/>regras de acesso e negócio]
+        SV --> R[Spring Data JPA]
+    end
+
+    W -->|/api/*| S
+    R --> DB[(PostgreSQL 16<br/>migrations Flyway)]
+```
+
+- O front chama sempre `/api`: em desenvolvimento o `ng serve` faz o proxy, e em produção o Nginx.
+- A API é stateless: access token JWT de 15 minutos e refresh token de uso único guardado como hash.
+- Cada módulo do back-end (`auth`, `projeto`, `quadro`, `tarefa`, `apontamento`, `dashboard`) tem
+  controller, serviço e repositório próprios; as regras de quem vê e altera o quê ficam nos serviços.
+- O schema é versionado pelo Flyway; o Hibernate só valida o mapeamento.
+
 ## Stack
 
 | Camada | Tecnologias |
@@ -16,7 +50,8 @@ Plataforma de gestão de projetos e tarefas com quadro kanban e apontamento de h
 | Front-end | Angular, Angular Material, Angular CDK, Chart.js |
 | Banco | PostgreSQL 16 |
 | Infra | Docker, Docker Compose, GitHub Actions |
-| Testes | JUnit, Mockito, Testcontainers |
+| Testes | JUnit, Mockito, Testcontainers, JaCoCo, Vitest |
+| Documentação | OpenAPI 3 (springdoc + Swagger UI) |
 
 ## Estrutura
 
@@ -103,7 +138,9 @@ A lista completa de rotas da API está no [README do back-end](backend/README.md
 - [x] Quadros e tarefas com kanban (drag-and-drop)
 - [x] Apontamento de horas
 - [x] Dashboard
-- [ ] Testes, CI e deploy
+- [x] Testes, cobertura e CI no GitHub Actions
+- [x] Imagens Docker e documentação da API (Swagger)
+- [ ] Deploy
 - [ ] Tempo real (WebSocket) e histórico de alterações
 
 ## Convenções
