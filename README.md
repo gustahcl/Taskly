@@ -24,11 +24,26 @@ Plataforma de gestão de projetos e tarefas com quadro kanban e apontamento de h
 Taskly/
 ├── backend/            # API REST (Spring Boot)
 ├── frontend/           # Aplicação web (Angular)
-├── docker-compose.yml  # PostgreSQL para desenvolvimento
+├── .github/workflows/  # CI no GitHub Actions
+├── docker-compose.yml  # PostgreSQL (dev) e a aplicação completa (perfil app)
 └── .env.example        # Variáveis de ambiente
 ```
 
 ## Como rodar
+
+### Tudo com Docker
+
+Só precisa do Docker:
+
+```bash
+cp .env.example .env        # troque a senha do banco e o JWT_SECRET
+docker compose --profile app up -d --build
+```
+
+A aplicação fica em http://localhost:8081 (porta configurável em `WEB_PORT`). O Nginx serve o front e
+repassa `/api` para a API, então tudo responde no mesmo endereço.
+
+### Desenvolvimento
 
 Pré-requisitos: Java 17, Docker e Node.js 22.12+ ou 24+.
 
@@ -49,6 +64,10 @@ npm start
 
 Para ter um ADMIN logo na primeira subida, defina `TASKLY_ADMIN_EMAIL` e `TASKLY_ADMIN_SENHA`
 antes de iniciar a API. Os demais usuários se cadastram pela tela e entram como Membro.
+
+A documentação interativa da API (Swagger UI) fica em http://localhost:8080/swagger-ui.html; o
+contrato OpenAPI, em `/v3/api-docs`. Para chamar rotas protegidas, faça login em `/api/auth/login` e
+cole o `accessToken` no botão **Authorize**.
 
 Testes:
 

@@ -10,6 +10,11 @@ Suba o banco a partir da raiz (`docker compose up -d`) e rode:
 ./mvnw spring-boot:run
 ```
 
+Documentação da API: http://localhost:8080/swagger-ui.html (OpenAPI em `/v3/api-docs`).
+
+Imagem Docker: `docker build -t taskly-api .` (build multi-stage; a imagem final só tem a JRE 17 e o jar,
+roda com usuário sem privilégios e tem healthcheck em `/actuator/health`).
+
 ## Variáveis de ambiente
 
 | Variável | Padrão | Descrição |

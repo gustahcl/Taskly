@@ -14,6 +14,16 @@ npm start          # http://localhost:4200
 O servidor de desenvolvimento repassa as chamadas `/api` para a API (veja `proxy.conf.json`),
 então não é preciso configurar CORS em desenvolvimento.
 
+## Imagem Docker
+
+```bash
+docker build -t taskly-web .
+docker run -p 8081:80 -e API_URL=http://endereco-da-api:8080 taskly-web
+```
+
+O Nginx serve os arquivos do build, manda as rotas do Angular para o `index.html` e repassa `/api` para
+o endereço em `API_URL` (template em `nginx/default.conf.template`).
+
 ## Testes
 
 ```bash
@@ -29,8 +39,11 @@ src/app/
 ├── core/auth/        # AuthService, interceptor do token, guards de rota
 ├── core/usuarios/    # Chamadas da API de usuários
 ├── core/projetos/    # Modelos e chamadas da API de projetos, quadros e tarefas
+├── core/horas/       # Apontamento de horas e utilitários de duração e datas
+├── core/dashboard/   # Chamadas do dashboard e download do relatório CSV
 ├── layout/shell/     # Layout da área logada: menu lateral e cabeçalho
 ├── shared/dialogos/  # Diálogos reutilizáveis (nome, confirmação)
+├── shared/grafico/   # Componente que encapsula o Chart.js
 └── features/
     ├── projetos/     # Módulo carregado sob demanda: lista, detalhe, quadro kanban e tarefa
     └── ...           # Login, cadastro, início, usuários, acesso negado
