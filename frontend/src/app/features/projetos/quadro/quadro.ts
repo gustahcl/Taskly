@@ -1,6 +1,7 @@
 import { CdkDrag, CdkDragDrop, CdkDragPlaceholder, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -15,6 +16,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { mensagemDeErro } from '../../../core/auth/mensagem-erro';
 import {
   Coluna,
@@ -25,6 +27,7 @@ import {
   TarefaResumo,
 } from '../../../core/projetos/projetos.models';
 import { QuadrosService } from '../../../core/projetos/quadros.service';
+import { AvisoQuadro, TempoRealService } from '../../../core/tempo-real/tempo-real.service';
 import { ConfirmarDialog, DadosConfirmarDialog } from '../../../shared/dialogos/confirmar-dialog';
 import { DadosNomeDialog, NomeDialog } from '../../../shared/dialogos/nome-dialog';
 import { DadosTarefaDialog, ResultadoTarefaDialog, TarefaDialog } from '../tarefa-dialog/tarefa-dialog';
@@ -46,7 +49,13 @@ interface ColunaVisivel {
   tarefas: TarefaResumo[];
 }
 
-/** Quadro kanban: colunas, cards com drag-and-drop, filtros e criação rápida de tarefas. */
+/** Espera antes de recarregar após um aviso: várias alterações seguidas viram uma recarga só. */
+const ESPERA_RECARGA_MS = 300;
+
+/**
+ * Quadro kanban: colunas, cards com drag-and-drop, filtros e criação rápida de tarefas.
+ * Fica ouvindo o canal do quadro e recarrega quando alguém (de outra aba ou outra pessoa) altera algo.
+ */
 @Component({
   selector: 'app-quadro',
   imports: [
@@ -78,6 +87,15 @@ export class Quadro implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly tempoReal = inject(TempoRealService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly conexao = this.tempoReal.estado;
+  /** Enquanto um card é arrastado, as recargas esperam para não desfazer o arraste na mão do usuário. */
+  private arrastando = false;
+  private recargaPendente = false;
+  private temporizador: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly prioridades = PRIORIDADES;
   protected readonly nomesPrioridade = NOMES_PRIORIDADE;
@@ -106,6 +124,23 @@ export class Quadro implements OnInit {
 
   ngOnInit(): void {
     this.recarregar();
+    this.tempoReal
+      .quadro(Number(this.quadroId()))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((aviso) => this.aoAvisar(aviso));
+    this.destroyRef.onDestroy(() => clearTimeout(this.temporizador));
+  }
+
+  protected inicioDoArraste(): void {
+    this.arrastando = true;
+  }
+
+  protected fimDoArraste(): void {
+    this.arrastando = false;
+    if (this.recargaPendente) {
+      this.recargaPendente = false;
+      this.agendarRecarga();
+    }
   }
 
   protected filtrar<K extends keyof FiltrosQuadro>(campo: K, valor: FiltrosQuadro[K]): void {
@@ -259,6 +294,27 @@ export class Quadro implements OnInit {
 
   protected filtroPrioridade(valor: Prioridade | null): void {
     this.filtrar('prioridade', valor);
+  }
+
+  private aoAvisar(aviso: AvisoQuadro): void {
+    if (aviso.tipo === 'QUADRO_EXCLUIDO') {
+      // Quem excluiu já está sendo levado ao projeto pelo próprio excluirQuadro().
+      if (aviso.usuarioId !== this.auth.usuario()?.id) {
+        this.snackBar.open('Este quadro foi excluído.', 'OK', { duration: 5000 });
+        this.router.navigate(['/projetos', this.id()]);
+      }
+      return;
+    }
+    this.agendarRecarga();
+  }
+
+  private agendarRecarga(): void {
+    if (this.arrastando) {
+      this.recargaPendente = true;
+      return;
+    }
+    clearTimeout(this.temporizador);
+    this.temporizador = setTimeout(() => this.recarregar(), ESPERA_RECARGA_MS);
   }
 
   private recarregar(): void {

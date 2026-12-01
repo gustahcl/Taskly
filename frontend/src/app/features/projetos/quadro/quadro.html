@@ -9,7 +9,19 @@
       <a class="migalha" [routerLink]="['/projetos', q.projetoId]">
         <mat-icon inline>arrow_back</mat-icon> {{ q.projetoNome }}
       </a>
-      <h1>{{ q.nome }}</h1>
+      <div class="titulo-quadro">
+        <h1>{{ q.nome }}</h1>
+        @switch (conexao()) {
+          @case ('conectado') {
+            <span class="conexao conectado" matTooltip="Alterações de outras pessoas aparecem na hora">Ao vivo</span>
+          }
+          @case ('reconectando') {
+            <span class="conexao reconectando" role="status" matTooltip="A conexão caiu; tentando de novo">
+              Reconectando…
+            </span>
+          }
+        }
+      </div>
     </div>
     @if (q.podeGerenciar) {
       <div class="acoes">
@@ -99,6 +111,8 @@
               class="card"
               cdkDrag
               [cdkDragData]="t"
+              (cdkDragStarted)="inicioDoArraste()"
+              (cdkDragEnded)="fimDoArraste()"
               tabindex="0"
               (click)="abrirTarefa(t)"
               (keydown.enter)="abrirTarefa(t)"

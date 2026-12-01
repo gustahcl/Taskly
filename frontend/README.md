@@ -41,6 +41,7 @@ src/app/
 ├── core/projetos/    # Modelos e chamadas da API de projetos, quadros e tarefas
 ├── core/horas/       # Apontamento de horas e utilitários de duração e datas
 ├── core/dashboard/   # Chamadas do dashboard e download do relatório CSV
+├── core/tempo-real/  # Conexão STOMP (/api/ws) com reconexão e eventos dos quadros
 ├── layout/shell/     # Layout da área logada: menu lateral e cabeçalho
 ├── shared/dialogos/  # Diálogos reutilizáveis (nome, confirmação)
 ├── shared/grafico/   # Componente que encapsula o Chart.js
