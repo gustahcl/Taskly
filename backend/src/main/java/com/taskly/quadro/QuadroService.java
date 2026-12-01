@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,8 @@ import com.taskly.tarefa.ComentarioRepository.TotalPorTarefa;
 import com.taskly.tarefa.Tarefa;
 import com.taskly.tarefa.TarefaDtos.TarefaResumo;
 import com.taskly.tarefa.TarefaRepository;
+import com.taskly.temporeal.EventoQuadro;
+import com.taskly.temporeal.EventoQuadro.Tipo;
 
 /**
  * Quadros e colunas. Qualquer membro do projeto vê o quadro; criar, renomear e excluir quadros
@@ -35,15 +38,17 @@ public class QuadroService {
 	private final TarefaRepository tarefaRepository;
 	private final ComentarioRepository comentarioRepository;
 	private final ProjetoService projetoService;
+	private final ApplicationEventPublisher eventos;
 
 	public QuadroService(QuadroRepository quadroRepository, ColunaRepository colunaRepository,
 			TarefaRepository tarefaRepository, ComentarioRepository comentarioRepository,
-			ProjetoService projetoService) {
+			ProjetoService projetoService, ApplicationEventPublisher eventos) {
 		this.quadroRepository = quadroRepository;
 		this.colunaRepository = colunaRepository;
 		this.tarefaRepository = tarefaRepository;
 		this.comentarioRepository = comentarioRepository;
 		this.projetoService = projetoService;
+		this.eventos = eventos;
 	}
 
 	@Transactional(readOnly = true)
@@ -107,12 +112,15 @@ public class QuadroService {
 	public Quadro renomear(Long quadroId, UsuarioLogado usuario, String nome) {
 		Quadro quadro = buscarGerenciavel(quadroId, usuario);
 		quadro.renomear(nome.trim());
+		avisar(Tipo.QUADRO_ALTERADO, quadro, usuario);
 		return quadro;
 	}
 
 	@Transactional
 	public void excluir(Long quadroId, UsuarioLogado usuario) {
-		quadroRepository.delete(buscarGerenciavel(quadroId, usuario));
+		Quadro quadro = buscarGerenciavel(quadroId, usuario);
+		avisar(Tipo.QUADRO_EXCLUIDO, quadro, usuario);
+		quadroRepository.delete(quadro);
 	}
 
 	@Transactional
@@ -120,6 +128,7 @@ public class QuadroService {
 		Quadro quadro = buscarGerenciavel(quadroId, usuario);
 		Coluna coluna = quadro.adicionarColuna(nome.trim());
 		quadroRepository.flush();
+		avisar(Tipo.QUADRO_ALTERADO, quadro, usuario);
 		return coluna;
 	}
 
@@ -138,6 +147,7 @@ public class QuadroService {
 	public Coluna renomearColuna(Long colunaId, UsuarioLogado usuario, String nome) {
 		Coluna coluna = colunaGerenciavel(colunaId, usuario);
 		coluna.renomear(nome.trim());
+		avisar(Tipo.QUADRO_ALTERADO, coluna.getQuadro(), usuario);
 		return coluna;
 	}
 
@@ -145,6 +155,7 @@ public class QuadroService {
 	public Coluna moverColuna(Long colunaId, UsuarioLogado usuario, int posicao) {
 		Coluna coluna = colunaGerenciavel(colunaId, usuario);
 		coluna.getQuadro().moverColuna(coluna, posicao);
+		avisar(Tipo.QUADRO_ALTERADO, coluna.getQuadro(), usuario);
 		return coluna;
 	}
 
@@ -154,7 +165,13 @@ public class QuadroService {
 		if (tarefaRepository.countByColunaId(colunaId) > 0) {
 			throw new RegraDeNegocioException("Mova ou exclua as tarefas antes de excluir a coluna");
 		}
+		avisar(Tipo.QUADRO_ALTERADO, coluna.getQuadro(), usuario);
 		coluna.getQuadro().removerColuna(coluna);
+	}
+
+	/** Avisa quem está com o quadro aberto; o envio acontece só depois do commit. */
+	private void avisar(Tipo tipo, Quadro quadro, UsuarioLogado usuario) {
+		eventos.publishEvent(EventoQuadro.doQuadro(tipo, quadro.getId(), usuario.id()));
 	}
 
 	private Coluna colunaGerenciavel(Long colunaId, UsuarioLogado usuario) {

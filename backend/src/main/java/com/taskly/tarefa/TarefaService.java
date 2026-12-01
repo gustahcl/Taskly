@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -24,6 +25,8 @@ import com.taskly.tarefa.TarefaDtos.TarefaOpcao;
 import com.taskly.tarefa.TarefaDtos.TarefaRequest;
 import com.taskly.tarefa.TarefaDtos.TarefaResponse;
 import com.taskly.tarefa.TarefaDtos.TarefaResumo;
+import com.taskly.temporeal.EventoQuadro;
+import com.taskly.temporeal.EventoQuadro.Tipo;
 import com.taskly.usuario.Usuario;
 import com.taskly.usuario.UsuarioRepository;
 
@@ -40,16 +43,18 @@ public class TarefaService {
 	private final QuadroService quadroService;
 	private final ProjetoService projetoService;
 	private final UsuarioRepository usuarioRepository;
+	private final ApplicationEventPublisher eventos;
 
 	public TarefaService(TarefaRepository tarefaRepository, ComentarioRepository comentarioRepository,
 			QuadroRepository quadroRepository, QuadroService quadroService, ProjetoService projetoService,
-			UsuarioRepository usuarioRepository) {
+			UsuarioRepository usuarioRepository, ApplicationEventPublisher eventos) {
 		this.tarefaRepository = tarefaRepository;
 		this.comentarioRepository = comentarioRepository;
 		this.quadroRepository = quadroRepository;
 		this.quadroService = quadroService;
 		this.projetoService = projetoService;
 		this.usuarioRepository = usuarioRepository;
+		this.eventos = eventos;
 	}
 
 	/** Cria a tarefa no fim da coluna. */
@@ -62,6 +67,7 @@ public class TarefaService {
 		Tarefa tarefa = new Tarefa(coluna, (int) tarefaRepository.countByColunaId(colunaId), usuarioAtual(usuario));
 		aplicar(tarefa, projeto, request);
 		tarefaRepository.save(tarefa);
+		avisar(Tipo.TAREFA_CRIADA, tarefa, usuario);
 		return TarefaResponse.de(tarefa, true);
 	}
 
@@ -83,6 +89,7 @@ public class TarefaService {
 		Tarefa tarefa = buscarVisivel(tarefaId, usuario);
 		aplicar(tarefa, projetoDa(tarefa), request);
 		tarefaRepository.flush();
+		avisar(Tipo.TAREFA_ATUALIZADA, tarefa, usuario);
 		return TarefaResponse.de(tarefa, podeExcluir(tarefa, usuario));
 	}
 
@@ -96,6 +103,7 @@ public class TarefaService {
 		quadroRepository.travar(coluna.getQuadro().getId());
 		List<Tarefa> restantes = new ArrayList<>(tarefaRepository.findByColunaIdOrderByPosicaoAsc(coluna.getId()));
 		restantes.remove(tarefa);
+		avisar(Tipo.TAREFA_EXCLUIDA, tarefa, usuario);
 		tarefaRepository.delete(tarefa);
 		renumerar(restantes, coluna);
 	}
@@ -126,6 +134,7 @@ public class TarefaService {
 		}
 		doDestino.add(Math.min(posicao, doDestino.size()), tarefa);
 		renumerar(doDestino, destino);
+		avisar(Tipo.TAREFA_MOVIDA, tarefa, usuario);
 		return TarefaResumo.de(tarefa, 0);
 	}
 
@@ -141,6 +150,7 @@ public class TarefaService {
 	public ComentarioResponse comentar(Long tarefaId, UsuarioLogado usuario, String texto) {
 		Tarefa tarefa = buscarVisivel(tarefaId, usuario);
 		Comentario comentario = comentarioRepository.save(new Comentario(tarefa, usuarioAtual(usuario), texto.trim()));
+		avisar(Tipo.COMENTARIOS_ALTERADOS, tarefa, usuario);
 		return ComentarioResponse.de(comentario, true);
 	}
 
@@ -153,6 +163,7 @@ public class TarefaService {
 			throw new AcessoNegadoException("Só o autor pode excluir o comentário");
 		}
 		comentarioRepository.delete(comentario);
+		avisar(Tipo.COMENTARIOS_ALTERADOS, comentario.getTarefa(), usuario);
 	}
 
 	/** Tarefa de um projeto que o usuário enxerga (com coluna, quadro e projeto carregados); caso contrário, 404. */
@@ -173,6 +184,12 @@ public class TarefaService {
 
 	private static boolean podeExcluir(Comentario comentario, UsuarioLogado usuario) {
 		return usuario.admin() || Objects.equals(comentario.getAutor().getId(), usuario.id());
+	}
+
+	/** Avisa quem está com o quadro aberto; o envio acontece só depois do commit. */
+	private void avisar(Tipo tipo, Tarefa tarefa, UsuarioLogado usuario) {
+		eventos.publishEvent(EventoQuadro.daTarefa(tipo, tarefa.getColuna().getQuadro().getId(), tarefa.getId(),
+				usuario.id()));
 	}
 
 	private static Projeto projetoDa(Tarefa tarefa) {

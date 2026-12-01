@@ -45,6 +45,8 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
 				.requestMatchers("/actuator/health", "/error").permitAll()
 				.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+				// O handshake do WebSocket não leva o token; a conexão STOMP é autenticada no frame CONNECT.
+				.requestMatchers("/api/ws").permitAll()
 				.anyRequest().authenticated())
 			.oauth2ResourceServer(oauth -> oauth
 				.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
