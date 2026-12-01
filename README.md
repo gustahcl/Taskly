@@ -30,9 +30,11 @@ flowchart LR
         S[Spring Security<br/>JWT stateless] --> C[Controllers REST<br/>+ OpenAPI]
         C --> SV[Serviços<br/>regras de acesso e negócio]
         SV --> R[Spring Data JPA]
+        SV -.->|evento após o commit| B[Broker STOMP<br/>/topic/quadros/id]
     end
 
     W -->|/api/*| S
+    B -.->|WebSocket /api/ws| W
     R --> DB[(PostgreSQL 16<br/>migrations Flyway)]
 ```
 
@@ -41,13 +43,16 @@ flowchart LR
 - Cada módulo do back-end (`auth`, `projeto`, `quadro`, `tarefa`, `apontamento`, `dashboard`) tem
   controller, serviço e repositório próprios; as regras de quem vê e altera o quê ficam nos serviços.
 - O schema é versionado pelo Flyway; o Hibernate só valida o mapeamento.
+- Tempo real com STOMP sobre WebSocket: quando uma tarefa ou coluna muda, a API publica um aviso no canal
+  do quadro depois do commit, e quem está com o quadro aberto recarrega. O token vai no frame `CONNECT` e
+  cada assinatura é liberada só para membros do projeto.
 
 ## Stack
 
 | Camada | Tecnologias |
 |---|---|
-| Back-end | Java 17, Spring Boot, Spring Security (JWT), Spring Data JPA, Flyway |
-| Front-end | Angular, Angular Material, Angular CDK, Chart.js |
+| Back-end | Java 17, Spring Boot, Spring Security (JWT), Spring Data JPA, Flyway, WebSocket (STOMP) |
+| Front-end | Angular, Angular Material, Angular CDK, Chart.js, STOMP.js |
 | Banco | PostgreSQL 16 |
 | Infra | Docker, Docker Compose, GitHub Actions |
 | Testes | JUnit, Mockito, Testcontainers, JaCoCo, Vitest |
@@ -121,6 +126,8 @@ e do front-end ([workflow](.github/workflows/ci.yml)).
 - **Projetos:** cliente, datas, status e equipe. Cada membro é gestor ou colaborador do projeto.
 - **Kanban:** quadros com colunas configuráveis, tarefas com responsável, prioridade e prazo,
   comentários, drag-and-drop entre colunas e filtros.
+- **Tempo real:** o quadro se atualiza sozinho quando outra pessoa cria, edita, move ou comenta uma
+  tarefa. Se a conexão cair, o front tenta de novo com espera crescente e recarrega o quadro ao voltar.
 - **Apontamento de horas:** cada pessoa registra as horas trabalhadas por tarefa (ex.: `1h30`, `45m`),
   numa tela semanal com o total de cada dia ou direto no detalhe da tarefa. Limite diário configurável
   (12h por padrão), sem datas futuras, e só o autor edita. O gestor vê o consolidado por pessoa e por
@@ -141,7 +148,8 @@ A lista completa de rotas da API está no [README do back-end](backend/README.md
 - [x] Testes, cobertura e CI no GitHub Actions
 - [x] Imagens Docker e documentação da API (Swagger)
 - [ ] Deploy
-- [ ] Tempo real (WebSocket) e histórico de alterações
+- [x] Tempo real (WebSocket)
+- [ ] Histórico de alterações
 
 ## Convenções
 

@@ -92,6 +92,26 @@ posições contínuas a cada movimento.
 
 O responsável por uma tarefa precisa ser membro do projeto. Prioridades: `BAIXA`, `MEDIA`, `ALTA` e `URGENTE`.
 
+## Tempo real (WebSocket)
+
+STOMP sobre WebSocket em `/api/ws` (sem SockJS). O handshake é público; a autenticação vai no frame
+`CONNECT`, com o mesmo access token da API REST:
+
+```
+CONNECT
+Authorization:Bearer <access token>
+```
+
+| Canal | Acesso | Conteúdo |
+|---|---|---|
+| `/topic/quadros/{id}` | membro do projeto | `{ tipo, quadroId, tarefaId, usuarioId }` a cada alteração no quadro |
+
+Tipos: `TAREFA_CRIADA`, `TAREFA_ATUALIZADA`, `TAREFA_MOVIDA`, `TAREFA_EXCLUIDA`, `COMENTARIOS_ALTERADOS`,
+`QUADRO_ALTERADO` (quadro renomeado ou colunas alteradas) e `QUADRO_EXCLUIDO`. Os eventos saem só depois
+do commit e trazem apenas ids: o cliente busca o quadro de novo por `GET /api/quadros/{id}`. Assinar um
+quadro de outro projeto ou enviar `SEND` encerra a conexão com um frame `ERROR`. O servidor manda
+heartbeats a cada 10 s.
+
 ## Apontamento de horas
 
 Cada pessoa aponta as próprias horas nas tarefas dos projetos de que participa. A duração vai em
