@@ -112,6 +112,27 @@ do commit e trazem apenas ids: o cliente busca o quadro de novo por `GET /api/qu
 quadro de outro projeto ou enviar `SEND` encerra a conexão com um frame `ERROR`. O servidor manda
 heartbeats a cada 10 s.
 
+## Histórico de alterações
+
+Auditoria gravada na mesma transação da alteração (se ela for desfeita, o registro também é). Cada
+registro traz quem fez, quando, a ação e os campos alterados com o valor antes e depois.
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| `GET` | `/api/tarefas/{id}/historico` | membro | Linha do tempo da tarefa, da mais recente para a mais antiga |
+| `GET` | `/api/projetos/{id}/historico?page=&size=` | membro | Atividade do projeto inteiro, paginada (20 por página) |
+
+Ações: `PROJETO_CRIADO`, `PROJETO_ATUALIZADO`, `MEMBRO_ADICIONADO`, `PAPEL_ALTERADO`, `MEMBRO_REMOVIDO`,
+`QUADRO_CRIADO`, `QUADRO_RENOMEADO`, `QUADRO_EXCLUIDO`, `TAREFA_CRIADA`, `TAREFA_ATUALIZADA`,
+`TAREFA_MOVIDA`, `TAREFA_EXCLUIDA`, `COMENTARIO_ADICIONADO` e `COMENTARIO_EXCLUIDO`.
+
+- `referencia` guarda o nome do alvo no momento da ação (título da tarefa, nome do quadro ou do membro),
+  e `tarefa_id` não tem chave estrangeira: o registro sobrevive à exclusão da tarefa ou do quadro.
+- Em `mudancas`, datas vão em ISO (`2026-12-20`) e enums pelo nome (`ALTA`). A descrição registra só que
+  mudou, sem os textos; valores longos são cortados em 500 caracteres.
+- Editar sem mudar nada e reordenar dentro da mesma coluna não geram registro.
+- Excluir o projeto exclui o histórico dele.
+
 ## Apontamento de horas
 
 Cada pessoa aponta as próprias horas nas tarefas dos projetos de que participa. A duração vai em

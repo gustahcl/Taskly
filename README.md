@@ -134,6 +134,10 @@ e do front-end ([workflow](.github/workflows/ci.yml)).
   projeto em qualquer período.
 - **Dashboard:** tarefas por status, taxa de conclusão, tarefas atrasadas, horas por projeto e por dia,
   com filtro de período e de projeto. Gestores exportam o relatório de horas em CSV (abre direto no Excel).
+- **Histórico de alterações:** cada mudança fica registrada com quem fez, quando e o valor antes e depois
+  de cada campo (título, responsável, prioridade, prazo, coluna, papel na equipe...). O detalhe da tarefa
+  mostra a linha do tempo dela, e a página do projeto mostra a atividade recente, inclusive de tarefas e
+  quadros que já foram excluídos.
 
 A lista completa de rotas da API está no [README do back-end](backend/README.md).
 
@@ -149,7 +153,7 @@ A lista completa de rotas da API está no [README do back-end](backend/README.md
 - [x] Imagens Docker e documentação da API (Swagger)
 - [ ] Deploy
 - [x] Tempo real (WebSocket)
-- [ ] Histórico de alterações
+- [x] Histórico de alterações
 
 ## Convenções
 

@@ -42,9 +42,11 @@ src/app/
 ├── core/horas/       # Apontamento de horas e utilitários de duração e datas
 ├── core/dashboard/   # Chamadas do dashboard e download do relatório CSV
 ├── core/tempo-real/  # Conexão STOMP (/api/ws) com reconexão e eventos dos quadros
+├── core/historico/   # Chamadas do histórico e tradução de cada alteração em texto
 ├── layout/shell/     # Layout da área logada: menu lateral e cabeçalho
 ├── shared/dialogos/  # Diálogos reutilizáveis (nome, confirmação)
 ├── shared/grafico/   # Componente que encapsula o Chart.js
+├── shared/linha-do-tempo/ # Linha do tempo do histórico (tarefa e projeto)
 └── features/
     ├── projetos/     # Módulo carregado sob demanda: lista, detalhe, quadro kanban e tarefa
     └── ...           # Login, cadastro, início, usuários, acesso negado
@@ -63,10 +65,10 @@ src/app/
 O módulo `features/projetos` só é baixado quando o usuário entra em `/projetos` (lazy loading):
 
 - `/projetos`: lista paginada com busca, filtro por status e ordenação feitos na API.
-- `/projetos/:id`: dados do projeto, quadros e equipe. O gestor edita o projeto, convida pessoas
-  (busca por nome ou e-mail) e muda o papel de cada membro.
+- `/projetos/:id`: dados do projeto, quadros, equipe e atividade recente (com "Ver mais"). O gestor
+  edita o projeto, convida pessoas (busca por nome ou e-mail) e muda o papel de cada membro.
 - `/projetos/:id/quadros/:quadroId`: o quadro kanban. Os cards são arrastados entre colunas com o
   Angular CDK; a tela é atualizada na hora e volta ao estado anterior se a API recusar o movimento.
   Filtros por texto, responsável, prioridade e prazo (atrasadas, próximos 7 dias, sem prazo) funcionam
   no navegador e continuam permitindo arrastar: a posição solta na lista filtrada é convertida para a
-  posição real na coluna (`kanban.ts`). Clicar num card abre o modal com edição, responsável e comentários.
+  posição real na coluna (`kanban.ts`). Clicar num card abre o modal com edição, responsável, horas, comentários e o histórico da tarefa.
