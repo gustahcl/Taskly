@@ -129,6 +129,15 @@
         </button>
       </div>
     </section>
+
+    <section class="historico">
+      <h3>Histórico</h3>
+      @if (historico(); as itens) {
+        <app-linha-do-tempo [alteracoes]="itens" naTarefa />
+      } @else {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </section>
   } @else if (!erro()) {
     <mat-progress-bar mode="indeterminate" />
   }

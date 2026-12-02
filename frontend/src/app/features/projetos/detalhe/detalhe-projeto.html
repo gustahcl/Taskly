@@ -123,4 +123,16 @@
       }
     </ul>
   </section>
+
+  <section>
+    <div class="secao-topo">
+      <h2>Atividade</h2>
+    </div>
+    <app-linha-do-tempo [alteracoes]="atividade()" />
+    @if (carregandoAtividade()) {
+      <mat-progress-bar mode="indeterminate" />
+    } @else if (haMaisAtividade()) {
+      <button mat-button (click)="carregarAtividade()"><mat-icon>expand_more</mat-icon> Ver mais</button>
+    }
+  </section>
 }

@@ -13,6 +13,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { filter } from 'rxjs';
 
 import { mensagemDeErro } from '../../../core/auth/mensagem-erro';
+import { Alteracao } from '../../../core/historico/historico.models';
+import { HistoricoService } from '../../../core/historico/historico.service';
 import { DuracaoPipe } from '../../../core/horas/duracao.pipe';
 import { Apontamento, HorasDaTarefa } from '../../../core/horas/horas.models';
 import { HorasService } from '../../../core/horas/horas.service';
@@ -30,6 +32,7 @@ import {
   DadosApontamentoDialog,
   TAMANHO_APONTAMENTO_DIALOG,
 } from '../../horas/apontamento-dialog/apontamento-dialog';
+import { LinhaDoTempo } from '../../../shared/linha-do-tempo/linha-do-tempo';
 
 export interface DadosTarefaDialog {
   tarefaId: number;
@@ -40,12 +43,13 @@ export interface DadosTarefaDialog {
 /** Como o modal terminou: o quadro recarrega se algo mudou. */
 export type ResultadoTarefaDialog = 'alterada' | 'excluida' | undefined;
 
-/** Detalhes da tarefa: edição dos campos, responsável, horas apontadas, comentários e exclusão. */
+/** Detalhes da tarefa: edição dos campos, responsável, horas apontadas, comentários, histórico e exclusão. */
 @Component({
   selector: 'app-tarefa-dialog',
   imports: [
     DatePipe,
     DuracaoPipe,
+    LinhaDoTempo,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -64,6 +68,7 @@ export class TarefaDialog implements OnInit {
   private readonly ref = inject(MatDialogRef<TarefaDialog, ResultadoTarefaDialog>);
   private readonly service = inject(QuadrosService);
   private readonly horasService = inject(HorasService);
+  private readonly historicoService = inject(HistoricoService);
   private readonly dialog = inject(MatDialog);
 
   protected readonly prioridades = PRIORIDADES;
@@ -72,6 +77,7 @@ export class TarefaDialog implements OnInit {
   protected readonly tarefa = signal<Tarefa | null>(null);
   protected readonly comentarios = signal<Comentario[]>([]);
   protected readonly horas = signal<HorasDaTarefa | null>(null);
+  protected readonly historico = signal<Alteracao[] | null>(null);
   protected readonly erro = signal<string | null>(null);
   protected readonly salvando = signal(false);
   protected readonly confirmandoExclusao = signal(false);
@@ -98,6 +104,14 @@ export class TarefaDialog implements OnInit {
       next: (comentarios) => this.comentarios.set(comentarios),
     });
     this.carregarHoras();
+    this.carregarHistorico();
+  }
+
+  private carregarHistorico(): void {
+    this.historicoService.daTarefa(this.dados.tarefaId).subscribe({
+      next: (historico) => this.historico.set(historico),
+      error: () => this.historico.set([]),
+    });
   }
 
   protected apontarHoras(apontamento?: Apontamento): void {
@@ -164,6 +178,7 @@ export class TarefaDialog implements OnInit {
         this.comentarios.update((lista) => [...lista, comentario]);
         this.novoComentario.reset();
         this.alterada = true;
+        this.carregarHistorico();
       },
       error: (erro: unknown) => this.erro.set(mensagemDeErro(erro, 'Não foi possível comentar.')),
     });
@@ -174,6 +189,7 @@ export class TarefaDialog implements OnInit {
       next: () => {
         this.comentarios.update((lista) => lista.filter((c) => c.id !== comentario.id));
         this.alterada = true;
+        this.carregarHistorico();
       },
       error: (erro: unknown) => this.erro.set(mensagemDeErro(erro, 'Não foi possível excluir o comentário.')),
     });

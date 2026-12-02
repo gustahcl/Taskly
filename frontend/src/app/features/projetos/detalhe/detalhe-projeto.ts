@@ -17,6 +17,8 @@ import { debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { mensagemDeErro } from '../../../core/auth/mensagem-erro';
+import { Alteracao } from '../../../core/historico/historico.models';
+import { HistoricoService } from '../../../core/historico/historico.service';
 import {
   Membro,
   NOMES_PAPEL,
@@ -30,13 +32,15 @@ import { ProjetosService } from '../../../core/projetos/projetos.service';
 import { QuadrosService } from '../../../core/projetos/quadros.service';
 import { ConfirmarDialog, DadosConfirmarDialog } from '../../../shared/dialogos/confirmar-dialog';
 import { DadosNomeDialog, NomeDialog } from '../../../shared/dialogos/nome-dialog';
+import { LinhaDoTempo } from '../../../shared/linha-do-tempo/linha-do-tempo';
 import { ProjetoDialog } from '../projeto-dialog/projeto-dialog';
 
-/** Página do projeto: dados, quadros e equipe. O gestor edita tudo; os demais só consultam. */
+/** Página do projeto: dados, quadros, equipe e atividade recente. O gestor edita tudo; os demais só consultam. */
 @Component({
   selector: 'app-detalhe-projeto',
   imports: [
     DatePipe,
+    LinhaDoTempo,
     ReactiveFormsModule,
     RouterLink,
     MatAutocompleteModule,
@@ -57,6 +61,7 @@ export class DetalheProjeto implements OnInit {
 
   private readonly service = inject(ProjetosService);
   private readonly quadrosService = inject(QuadrosService);
+  private readonly historicoService = inject(HistoricoService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
@@ -71,6 +76,13 @@ export class DetalheProjeto implements OnInit {
   protected readonly quadros = signal<QuadroResumo[]>([]);
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
+
+  /** Atividade recente, carregada aos poucos ("Ver mais"). */
+  protected readonly atividade = signal<Alteracao[]>([]);
+  protected readonly haMaisAtividade = signal(false);
+  protected readonly carregandoAtividade = signal(false);
+  private paginaAtividade = 0;
+  private static readonly TAMANHO_ATIVIDADE = 15;
 
   protected readonly convidado = new FormControl<string | UsuarioResumo>('', { nonNullable: true });
   protected readonly papelConvite = new FormControl<PapelProjeto>('COLABORADOR', { nonNullable: true });
@@ -98,6 +110,25 @@ export class DetalheProjeto implements OnInit {
       });
   }
 
+  /** Busca a página seguinte da atividade; `doInicio` recomeça da mais recente. */
+  protected carregarAtividade(doInicio = false): void {
+    if (doInicio) {
+      this.paginaAtividade = 0;
+    }
+    this.carregandoAtividade.set(true);
+    this.historicoService
+      .doProjeto(Number(this.id()), this.paginaAtividade, DetalheProjeto.TAMANHO_ATIVIDADE)
+      .subscribe({
+        next: (pagina) => {
+          this.atividade.update((atual) => (doInicio ? pagina.conteudo : [...atual, ...pagina.conteudo]));
+          this.haMaisAtividade.set(pagina.pagina + 1 < pagina.totalPaginas);
+          this.paginaAtividade = pagina.pagina + 1;
+          this.carregandoAtividade.set(false);
+        },
+        error: () => this.carregandoAtividade.set(false),
+      });
+  }
+
   protected nomeDoUsuario(usuario: UsuarioResumo | string | null): string {
     return typeof usuario === 'string' ? usuario : (usuario?.nome ?? '');
   }
@@ -117,6 +148,7 @@ export class DetalheProjeto implements OnInit {
         this.atualizarMembros((membros) => [...membros, membro]);
         this.convidado.setValue('');
         this.selecionado.set(null);
+        this.carregarAtividade(true);
         this.snackBar.open(`${membro.nome} entrou no projeto.`, 'OK', { duration: 3000 });
       },
       error: (erro: unknown) => this.avisar(erro, 'Não foi possível adicionar o membro.'),
@@ -128,6 +160,7 @@ export class DetalheProjeto implements OnInit {
     this.service.alterarPapel(projeto.id, membro.usuarioId, evento.value).subscribe({
       next: (atualizado) => {
         this.atualizarMembros((membros) => membros.map((m) => (m.usuarioId === atualizado.usuarioId ? atualizado : m)));
+        this.carregarAtividade(true);
         if (atualizado.usuarioId === this.idLogado) {
           this.carregar();
         }
@@ -156,6 +189,7 @@ export class DetalheProjeto implements OnInit {
             return;
           }
           this.atualizarMembros((membros) => membros.filter((m) => m.usuarioId !== membro.usuarioId));
+          this.carregarAtividade(true);
         },
         error: (erro: unknown) => this.avisar(erro, 'Não foi possível remover o membro.'),
       });
@@ -166,7 +200,12 @@ export class DetalheProjeto implements OnInit {
     this.dialog
       .open<ProjetoDialog, Projeto, Projeto>(ProjetoDialog, { data: this.projeto()!, width: '600px' })
       .afterClosed()
-      .subscribe((salvo) => salvo && this.projeto.set(salvo));
+      .subscribe((salvo) => {
+        if (salvo) {
+          this.projeto.set(salvo);
+          this.carregarAtividade(true);
+        }
+      });
   }
 
   protected excluir(): void {
@@ -219,6 +258,7 @@ export class DetalheProjeto implements OnInit {
       next: (quadros) => this.quadros.set(quadros),
       error: () => this.quadros.set([]),
     });
+    this.carregarAtividade(true);
   }
 
   private atualizarMembros(mudanca: (membros: Membro[]) => Membro[]): void {

@@ -86,7 +86,8 @@
   }
 }
 
-.comentarios {
+.comentarios,
+.historico {
   h3 {
     margin: 0 0 12px;
     font: var(--mat-sys-title-medium);
@@ -125,6 +126,10 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
   }
+}
+
+.historico {
+  margin-top: 24px;
 }
 
 .sem-comentarios {
