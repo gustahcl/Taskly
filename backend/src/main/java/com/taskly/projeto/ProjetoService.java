@@ -1,5 +1,6 @@
 package com.taskly.projeto;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +15,10 @@ import com.taskly.common.AcessoNegadoException;
 import com.taskly.common.RecursoNaoEncontradoException;
 import com.taskly.common.RegraDeNegocioException;
 import com.taskly.common.UsuarioLogado;
+import com.taskly.historico.Acao;
+import com.taskly.historico.Auditoria;
+import com.taskly.historico.Mudanca;
+import com.taskly.historico.Mudanca.Diferencas;
 import com.taskly.projeto.ProjetoDtos.ProjetoRequest;
 import com.taskly.usuario.Perfil;
 import com.taskly.usuario.Usuario;
@@ -32,10 +37,13 @@ public class ProjetoService {
 
 	private final ProjetoRepository projetoRepository;
 	private final UsuarioRepository usuarioRepository;
+	private final Auditoria auditoria;
 
-	public ProjetoService(ProjetoRepository projetoRepository, UsuarioRepository usuarioRepository) {
+	public ProjetoService(ProjetoRepository projetoRepository, UsuarioRepository usuarioRepository,
+			Auditoria auditoria) {
 		this.projetoRepository = projetoRepository;
 		this.usuarioRepository = usuarioRepository;
+		this.auditoria = auditoria;
 	}
 
 	@Transactional(readOnly = true)
@@ -64,7 +72,9 @@ public class ProjetoService {
 			.orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
 		Projeto projeto = new Projeto(request.nome().trim(), criador);
 		aplicar(projeto, request);
-		return projetoRepository.save(projeto);
+		projetoRepository.save(projeto);
+		auditoria.registrar(projeto, usuario, Acao.PROJETO_CRIADO, projeto.getNome(), List.of());
+		return projeto;
 	}
 
 	/** Projeto que o usuário pode ver. Para quem não é membro, o projeto simplesmente "não existe". */
@@ -100,7 +110,23 @@ public class ProjetoService {
 	@Transactional
 	public Projeto atualizar(Long id, UsuarioLogado usuario, ProjetoRequest request) {
 		Projeto projeto = buscarGerenciavel(id, usuario);
+		String nome = projeto.getNome();
+		String descricao = projeto.getDescricao();
+		String cliente = projeto.getCliente();
+		LocalDate dataInicio = projeto.getDataInicio();
+		LocalDate dataFim = projeto.getDataFim();
+		StatusProjeto status = projeto.getStatus();
 		aplicar(projeto, request);
+		Diferencas diferencas = new Diferencas()
+			.campo("nome", nome, projeto.getNome())
+			.sinalizar("descricao", descricao, projeto.getDescricao())
+			.campo("cliente", cliente, projeto.getCliente())
+			.campo("dataInicio", dataInicio, projeto.getDataInicio())
+			.campo("dataFim", dataFim, projeto.getDataFim())
+			.campo("status", status, projeto.getStatus());
+		if (!diferencas.vazia()) {
+			auditoria.registrar(projeto, usuario, Acao.PROJETO_ATUALIZADO, projeto.getNome(), diferencas.lista());
+		}
 		return projeto;
 	}
 
@@ -117,21 +143,31 @@ public class ProjetoService {
 		if (!novo.isAtivo()) {
 			throw new RegraDeNegocioException("Usuário inativo não pode entrar em projetos");
 		}
-		return projeto.adicionarMembro(novo, papel != null ? papel : PapelProjeto.COLABORADOR);
+		MembroProjeto membro = projeto.adicionarMembro(novo, papel != null ? papel : PapelProjeto.COLABORADOR);
+		auditoria.registrar(projeto, usuario, Acao.MEMBRO_ADICIONADO, novo.getNome(),
+				List.of(new Mudanca("papel", null, membro.getPapel())));
+		return membro;
 	}
 
 	@Transactional
 	public MembroProjeto alterarPapel(Long projetoId, UsuarioLogado usuario, Long membroId, PapelProjeto papel) {
 		Projeto projeto = buscarGerenciavel(projetoId, usuario);
 		MembroProjeto membro = membroDoProjeto(projeto, membroId);
+		PapelProjeto anterior = membro.getPapel();
 		projeto.alterarPapel(membro, papel);
+		if (anterior != papel) {
+			auditoria.registrar(projeto, usuario, Acao.PAPEL_ALTERADO, membro.getUsuario().getNome(),
+					List.of(new Mudanca("papel", anterior, papel)));
+		}
 		return membro;
 	}
 
 	@Transactional
 	public void removerMembro(Long projetoId, UsuarioLogado usuario, Long membroId) {
 		Projeto projeto = buscarGerenciavel(projetoId, usuario);
-		projeto.removerMembro(membroDoProjeto(projeto, membroId));
+		MembroProjeto membro = membroDoProjeto(projeto, membroId);
+		projeto.removerMembro(membro);
+		auditoria.registrar(projeto, usuario, Acao.MEMBRO_REMOVIDO, membro.getUsuario().getNome(), List.of());
 	}
 
 	private static MembroProjeto membroDoProjeto(Projeto projeto, Long usuarioId) {

@@ -1,5 +1,6 @@
 package com.taskly.tarefa;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -13,6 +14,10 @@ import com.taskly.common.AcessoNegadoException;
 import com.taskly.common.RecursoNaoEncontradoException;
 import com.taskly.common.RegraDeNegocioException;
 import com.taskly.common.UsuarioLogado;
+import com.taskly.historico.Acao;
+import com.taskly.historico.Auditoria;
+import com.taskly.historico.Mudanca;
+import com.taskly.historico.Mudanca.Diferencas;
 import com.taskly.projeto.MembroProjeto;
 import com.taskly.projeto.Projeto;
 import com.taskly.projeto.ProjetoService;
@@ -44,10 +49,11 @@ public class TarefaService {
 	private final ProjetoService projetoService;
 	private final UsuarioRepository usuarioRepository;
 	private final ApplicationEventPublisher eventos;
+	private final Auditoria auditoria;
 
 	public TarefaService(TarefaRepository tarefaRepository, ComentarioRepository comentarioRepository,
 			QuadroRepository quadroRepository, QuadroService quadroService, ProjetoService projetoService,
-			UsuarioRepository usuarioRepository, ApplicationEventPublisher eventos) {
+			UsuarioRepository usuarioRepository, ApplicationEventPublisher eventos, Auditoria auditoria) {
 		this.tarefaRepository = tarefaRepository;
 		this.comentarioRepository = comentarioRepository;
 		this.quadroRepository = quadroRepository;
@@ -55,6 +61,7 @@ public class TarefaService {
 		this.projetoService = projetoService;
 		this.usuarioRepository = usuarioRepository;
 		this.eventos = eventos;
+		this.auditoria = auditoria;
 	}
 
 	/** Cria a tarefa no fim da coluna. */
@@ -67,6 +74,7 @@ public class TarefaService {
 		Tarefa tarefa = new Tarefa(coluna, (int) tarefaRepository.countByColunaId(colunaId), usuarioAtual(usuario));
 		aplicar(tarefa, projeto, request);
 		tarefaRepository.save(tarefa);
+		registrar(Acao.TAREFA_CRIADA, tarefa, usuario, List.of(new Mudanca("coluna", null, coluna.getNome())));
 		avisar(Tipo.TAREFA_CRIADA, tarefa, usuario);
 		return TarefaResponse.de(tarefa, true);
 	}
@@ -87,7 +95,12 @@ public class TarefaService {
 	@Transactional
 	public TarefaResponse atualizar(Long tarefaId, UsuarioLogado usuario, TarefaRequest request) {
 		Tarefa tarefa = buscarVisivel(tarefaId, usuario);
+		Estado antes = Estado.de(tarefa);
 		aplicar(tarefa, projetoDa(tarefa), request);
+		Diferencas diferencas = antes.comparar(Estado.de(tarefa));
+		if (!diferencas.vazia()) {
+			registrar(Acao.TAREFA_ATUALIZADA, tarefa, usuario, diferencas.lista());
+		}
 		tarefaRepository.flush();
 		avisar(Tipo.TAREFA_ATUALIZADA, tarefa, usuario);
 		return TarefaResponse.de(tarefa, podeExcluir(tarefa, usuario));
@@ -103,6 +116,7 @@ public class TarefaService {
 		quadroRepository.travar(coluna.getQuadro().getId());
 		List<Tarefa> restantes = new ArrayList<>(tarefaRepository.findByColunaIdOrderByPosicaoAsc(coluna.getId()));
 		restantes.remove(tarefa);
+		registrar(Acao.TAREFA_EXCLUIDA, tarefa, usuario, List.of());
 		avisar(Tipo.TAREFA_EXCLUIDA, tarefa, usuario);
 		tarefaRepository.delete(tarefa);
 		renumerar(restantes, coluna);
@@ -134,6 +148,11 @@ public class TarefaService {
 		}
 		doDestino.add(Math.min(posicao, doDestino.size()), tarefa);
 		renumerar(doDestino, destino);
+		if (!Objects.equals(origem.getId(), destino.getId())) {
+			// Reordenar dentro da mesma coluna não entra no histórico: só a troca de coluna interessa.
+			registrar(Acao.TAREFA_MOVIDA, tarefa, usuario,
+					List.of(new Mudanca("coluna", origem.getNome(), destino.getNome())));
+		}
 		avisar(Tipo.TAREFA_MOVIDA, tarefa, usuario);
 		return TarefaResumo.de(tarefa, 0);
 	}
@@ -150,6 +169,8 @@ public class TarefaService {
 	public ComentarioResponse comentar(Long tarefaId, UsuarioLogado usuario, String texto) {
 		Tarefa tarefa = buscarVisivel(tarefaId, usuario);
 		Comentario comentario = comentarioRepository.save(new Comentario(tarefa, usuarioAtual(usuario), texto.trim()));
+		registrar(Acao.COMENTARIO_ADICIONADO, tarefa, usuario,
+				List.of(new Mudanca("comentario", null, comentario.getTexto())));
 		avisar(Tipo.COMENTARIOS_ALTERADOS, tarefa, usuario);
 		return ComentarioResponse.de(comentario, true);
 	}
@@ -163,6 +184,8 @@ public class TarefaService {
 			throw new AcessoNegadoException("Só o autor pode excluir o comentário");
 		}
 		comentarioRepository.delete(comentario);
+		registrar(Acao.COMENTARIO_EXCLUIDO, comentario.getTarefa(), usuario,
+				List.of(new Mudanca("comentario", comentario.getTexto(), null)));
 		avisar(Tipo.COMENTARIOS_ALTERADOS, comentario.getTarefa(), usuario);
 	}
 
@@ -184,6 +207,32 @@ public class TarefaService {
 
 	private static boolean podeExcluir(Comentario comentario, UsuarioLogado usuario) {
 		return usuario.admin() || Objects.equals(comentario.getAutor().getId(), usuario.id());
+	}
+
+	private void registrar(Acao acao, Tarefa tarefa, UsuarioLogado usuario, List<Mudanca> mudancas) {
+		auditoria.registrarTarefa(projetoDa(tarefa), tarefa.getId(), tarefa.getTitulo(), usuario, acao, mudancas);
+	}
+
+	/** Foto dos campos editáveis da tarefa, para descobrir o que mudou numa edição. */
+	private record Estado(String titulo, String descricao, Long responsavelId, String responsavelNome,
+			Prioridade prioridade, LocalDate prazo) {
+
+		static Estado de(Tarefa tarefa) {
+			Usuario responsavel = tarefa.getResponsavel();
+			return new Estado(tarefa.getTitulo(), tarefa.getDescricao(), responsavel == null ? null : responsavel.getId(),
+					responsavel == null ? null : responsavel.getNome(), tarefa.getPrioridade(), tarefa.getPrazo());
+		}
+
+		Diferencas comparar(Estado depois) {
+			return new Diferencas()
+				.campo("titulo", titulo, depois.titulo)
+				.sinalizar("descricao", descricao, depois.descricao)
+				.campo("responsavel", responsavelNome, depois.responsavelNome,
+						!Objects.equals(responsavelId, depois.responsavelId))
+				.campo("prioridade", prioridade, depois.prioridade)
+				.campo("prazo", prazo, depois.prazo);
+		}
+
 	}
 
 	/** Avisa quem está com o quadro aberto; o envio acontece só depois do commit. */

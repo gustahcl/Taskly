@@ -13,6 +13,9 @@ import com.taskly.common.AcessoNegadoException;
 import com.taskly.common.RecursoNaoEncontradoException;
 import com.taskly.common.RegraDeNegocioException;
 import com.taskly.common.UsuarioLogado;
+import com.taskly.historico.Acao;
+import com.taskly.historico.Auditoria;
+import com.taskly.historico.Mudanca;
 import com.taskly.projeto.Projeto;
 import com.taskly.projeto.ProjetoDtos.MembroResponse;
 import com.taskly.projeto.ProjetoService;
@@ -39,16 +42,18 @@ public class QuadroService {
 	private final ComentarioRepository comentarioRepository;
 	private final ProjetoService projetoService;
 	private final ApplicationEventPublisher eventos;
+	private final Auditoria auditoria;
 
 	public QuadroService(QuadroRepository quadroRepository, ColunaRepository colunaRepository,
 			TarefaRepository tarefaRepository, ComentarioRepository comentarioRepository,
-			ProjetoService projetoService, ApplicationEventPublisher eventos) {
+			ProjetoService projetoService, ApplicationEventPublisher eventos, Auditoria auditoria) {
 		this.quadroRepository = quadroRepository;
 		this.colunaRepository = colunaRepository;
 		this.tarefaRepository = tarefaRepository;
 		this.comentarioRepository = comentarioRepository;
 		this.projetoService = projetoService;
 		this.eventos = eventos;
+		this.auditoria = auditoria;
 	}
 
 	@Transactional(readOnly = true)
@@ -60,7 +65,9 @@ public class QuadroService {
 	@Transactional
 	public Quadro criar(Long projetoId, UsuarioLogado usuario, String nome) {
 		Projeto projeto = projetoService.buscarGerenciavel(projetoId, usuario);
-		return quadroRepository.save(new Quadro(projeto, nome.trim()));
+		Quadro quadro = quadroRepository.save(new Quadro(projeto, nome.trim()));
+		auditoria.registrar(projeto, usuario, Acao.QUADRO_CRIADO, quadro.getNome(), List.of());
+		return quadro;
 	}
 
 	/** Quadro de um projeto que o usuário enxerga; caso contrário, 404. */
@@ -111,7 +118,12 @@ public class QuadroService {
 	@Transactional
 	public Quadro renomear(Long quadroId, UsuarioLogado usuario, String nome) {
 		Quadro quadro = buscarGerenciavel(quadroId, usuario);
+		String anterior = quadro.getNome();
 		quadro.renomear(nome.trim());
+		if (!anterior.equals(quadro.getNome())) {
+			auditoria.registrar(quadro.getProjeto(), usuario, Acao.QUADRO_RENOMEADO, quadro.getNome(),
+					List.of(new Mudanca("nome", anterior, quadro.getNome())));
+		}
 		avisar(Tipo.QUADRO_ALTERADO, quadro, usuario);
 		return quadro;
 	}
@@ -119,6 +131,7 @@ public class QuadroService {
 	@Transactional
 	public void excluir(Long quadroId, UsuarioLogado usuario) {
 		Quadro quadro = buscarGerenciavel(quadroId, usuario);
+		auditoria.registrar(quadro.getProjeto(), usuario, Acao.QUADRO_EXCLUIDO, quadro.getNome(), List.of());
 		avisar(Tipo.QUADRO_EXCLUIDO, quadro, usuario);
 		quadroRepository.delete(quadro);
 	}

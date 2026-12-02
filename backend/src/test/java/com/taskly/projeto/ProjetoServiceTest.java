@@ -22,6 +22,7 @@ import com.taskly.common.ConflitoException;
 import com.taskly.common.RecursoNaoEncontradoException;
 import com.taskly.common.RegraDeNegocioException;
 import com.taskly.projeto.ProjetoDtos.ProjetoRequest;
+import com.taskly.historico.Auditoria;
 import com.taskly.usuario.Perfil;
 import com.taskly.usuario.Usuario;
 import com.taskly.usuario.UsuarioRepository;
@@ -35,6 +36,9 @@ class ProjetoServiceTest {
 	@Mock
 	private UsuarioRepository usuarioRepository;
 
+	@Mock
+	private Auditoria auditoria;
+
 	private ProjetoService service;
 
 	private final Usuario gerente = TestData.usuario(1L, "Gabi", Perfil.GERENTE);
@@ -44,7 +48,7 @@ class ProjetoServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		service = new ProjetoService(projetoRepository, usuarioRepository);
+		service = new ProjetoService(projetoRepository, usuarioRepository, auditoria);
 	}
 
 	private Projeto projetoDoGerente() {
