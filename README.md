@@ -138,6 +138,9 @@ e do front-end ([workflow](.github/workflows/ci.yml)).
   de cada campo (título, responsável, prioridade, prazo, coluna, papel na equipe...). O detalhe da tarefa
   mostra a linha do tempo dela, e a página do projeto mostra a atividade recente, inclusive de tarefas e
   quadros que já foram excluídos.
+- **Resumo semanal com IA:** na página do projeto, o botão "Gerar resumo" monta um texto curto com o que
+  foi concluído nos últimos 7 dias, as tarefas atrasadas e as horas por pessoa, pronto para copiar e mandar
+  ao cliente ou ao gestor. Opcional: precisa de `ANTHROPIC_API_KEY` no `.env`.
 
 A lista completa de rotas da API está no [README do back-end](backend/README.md).
 
@@ -154,6 +157,7 @@ A lista completa de rotas da API está no [README do back-end](backend/README.md
 - [ ] Deploy
 - [x] Tempo real (WebSocket)
 - [x] Histórico de alterações
+- [x] Resumo semanal com IA
 
 ## Convenções
 

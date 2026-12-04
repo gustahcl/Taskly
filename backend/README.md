@@ -27,6 +27,9 @@ roda com usuário sem privilégios e tem healthcheck em `/actuator/health`).
 | `TASKLY_ADMIN_EMAIL`, `TASKLY_ADMIN_SENHA` | vazio | Se definidos, criam o primeiro ADMIN na subida |
 | `TASKLY_HORAS_LIMITE_DIARIO` | `12h` | Máximo de horas que uma pessoa aponta num mesmo dia |
 | `TASKLY_FUSO` | `America/Sao_Paulo` | Fuso usado para saber que dia é "hoje" no apontamento |
+| `ANTHROPIC_API_KEY` | vazio | Chave da API da Anthropic para o resumo semanal. Sem ela, só a geração do resumo fica indisponível |
+| `TASKLY_IA_MODELO` | `claude-opus-5-5` | Modelo usado no resumo semanal |
+| `TASKLY_IA_TIMEOUT` | `2m` | Tempo máximo de espera pela resposta do modelo |
 
 ## Autenticação
 
@@ -132,6 +135,26 @@ Ações: `PROJETO_CRIADO`, `PROJETO_ATUALIZADO`, `MEMBRO_ADICIONADO`, `PAPEL_ALT
   mudou, sem os textos; valores longos são cortados em 500 caracteres.
 - Editar sem mudar nada e reordenar dentro da mesma coluna não geram registro.
 - Excluir o projeto exclui o histórico dele.
+
+## Resumo semanal com IA
+
+Resumo dos últimos 7 dias do projeto (hoje incluído, no fuso de `TASKLY_FUSO`), escrito por um modelo de
+linguagem a partir dos números da semana. Os dados são montados pela API e enviados ao modelo com a
+instrução de usar só o que foi fornecido.
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| `GET` | `/api/projetos/{id}/resumo-semanal/dados` | membro | Números da semana, sem chamar a IA |
+| `POST` | `/api/projetos/{id}/resumo-semanal` | membro | Gera o texto (Markdown) e devolve junto com os dados |
+
+- **Concluídas:** tarefas movidas para a última coluna do quadro dentro do período (o momento vem do
+  histórico) e que continuam lá. Tarefa que voltou para outra coluna não conta.
+- **Atrasadas** e **tarefas por coluna** refletem a situação atual; **criadas** e **horas por pessoa**
+  são do período.
+- A chamada ao modelo acontece fora da transação do banco. Sem `ANTHROPIC_API_KEY`, ou se o modelo falhar
+  ou recusar o pedido, a geração responde `503` com a mensagem no `detail`; os dados continuam disponíveis.
+- Se o modelo recusar o pedido, a própria API da Anthropic tenta de novo com um modelo alternativo
+  (`fallbacks: "default"`).
 
 ## Apontamento de horas
 

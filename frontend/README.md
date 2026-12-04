@@ -43,6 +43,7 @@ src/app/
 ├── core/dashboard/   # Chamadas do dashboard e download do relatório CSV
 ├── core/tempo-real/  # Conexão STOMP (/api/ws) com reconexão e eventos dos quadros
 ├── core/historico/   # Chamadas do histórico e tradução de cada alteração em texto
+├── core/resumo/      # Resumo semanal com IA e leitura do Markdown devolvido
 ├── layout/shell/     # Layout da área logada: menu lateral e cabeçalho
 ├── shared/dialogos/  # Diálogos reutilizáveis (nome, confirmação)
 ├── shared/grafico/   # Componente que encapsula o Chart.js
@@ -67,6 +68,8 @@ O módulo `features/projetos` só é baixado quando o usuário entra em `/projet
 - `/projetos`: lista paginada com busca, filtro por status e ordenação feitos na API.
 - `/projetos/:id`: dados do projeto, quadros, equipe e atividade recente (com "Ver mais"). O gestor
   edita o projeto, convida pessoas (busca por nome ou e-mail) e muda o papel de cada membro.
+  Qualquer membro gera o resumo semanal com IA ("Gerar resumo"): o texto vem em Markdown e é
+  renderizado pelo template (`core/resumo/markdown.ts`), sem `innerHTML`, e pode ser copiado.
 - `/projetos/:id/quadros/:quadroId`: o quadro kanban. Os cards são arrastados entre colunas com o
   Angular CDK; a tela é atualizada na hora e volta ao estado anterior se a API recusar o movimento.
   Filtros por texto, responsável, prioridade e prazo (atrasadas, próximos 7 dias, sem prazo) funcionam
