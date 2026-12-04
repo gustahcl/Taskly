@@ -1,0 +1,91 @@
+<h2 mat-dialog-title>Resumo da semana · {{ dados.projetoNome }}</h2>
+
+<mat-dialog-content>
+  @if (gerando()) {
+    <p class="aguarde">Analisando tarefas e horas dos últimos 7 dias…</p>
+    <mat-progress-bar mode="indeterminate" />
+  } @else if (erro(); as mensagem) {
+    <p class="erro" role="alert">{{ mensagem }}</p>
+  } @else if (resumo(); as r) {
+    <p class="periodo">
+      {{ r.dados.inicio | date: 'dd/MM' }} a {{ r.dados.fim | date: 'dd/MM/yyyy' }}
+    </p>
+    <ul class="numeros" aria-label="Números da semana">
+      <li>
+        <strong>{{ r.dados.concluidas.length }}</strong> concluída{{
+          r.dados.concluidas.length === 1 ? '' : 's'
+        }}
+      </li>
+      <li [class.alerta]="r.dados.atrasadas.length > 0">
+        <strong>{{ r.dados.atrasadas.length }}</strong> atrasada{{
+          r.dados.atrasadas.length === 1 ? '' : 's'
+        }}
+      </li>
+      <li>
+        <strong>{{ r.dados.tarefasCriadas }}</strong> criada{{
+          r.dados.tarefasCriadas === 1 ? '' : 's'
+        }}
+      </li>
+      <li>
+        <strong>{{ duracao(r.dados.minutos) }}</strong> apontadas
+      </li>
+    </ul>
+
+    <article class="texto">
+      @for (bloco of blocos(); track $index) {
+        @switch (bloco.tipo) {
+          @case ('titulo') {
+            <h3>
+              @for (t of bloco.trechos; track $index) {
+                @if (t.negrito) {
+                  <strong>{{ t.texto }}</strong>
+                } @else {
+                  {{ t.texto }}
+                }
+              }
+            </h3>
+          }
+          @case ('paragrafo') {
+            <p>
+              @for (t of bloco.trechos; track $index) {
+                @if (t.negrito) {
+                  <strong>{{ t.texto }}</strong>
+                } @else {
+                  {{ t.texto }}
+                }
+              }
+            </p>
+          }
+          @case ('lista') {
+            <ul>
+              @for (item of bloco.itens; track $index) {
+                <li>
+                  @for (t of item; track $index) {
+                    @if (t.negrito) {
+                      <strong>{{ t.texto }}</strong>
+                    } @else {
+                      {{ t.texto }}
+                    }
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
+      }
+    </article>
+    <p class="rodape">
+      Gerado por IA às {{ r.geradoEm | date: 'HH:mm' }}. Confira os números antes de repassar.
+    </p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  @if (!gerando()) {
+    <button mat-button (click)="gerar()"><mat-icon>refresh</mat-icon> Gerar de novo</button>
+  }
+  @if (resumo() && !gerando()) {
+    <button mat-button (click)="copiar()"><mat-icon>content_copy</mat-icon> Copiar</button>
+  }
+  <button mat-flat-button mat-dialog-close>Fechar</button>
+</mat-dialog-actions>

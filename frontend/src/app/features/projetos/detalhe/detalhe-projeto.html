@@ -25,14 +25,17 @@
         <span><mat-icon inline>badge</mat-icon> {{ p.meuPapel ? nomesPapel[p.meuPapel] : 'Administrador' }}</span>
       </p>
     </div>
-    @if (p.podeGerenciar) {
-      <div class="acoes">
+    <div class="acoes">
+      <button mat-stroked-button (click)="gerarResumo()" matTooltip="Resumo dos últimos 7 dias gerado por IA">
+        <mat-icon>auto_awesome</mat-icon> Gerar resumo
+      </button>
+      @if (p.podeGerenciar) {
         <button mat-stroked-button (click)="editar()"><mat-icon>edit</mat-icon> Editar</button>
         <button mat-icon-button (click)="excluir()" matTooltip="Excluir projeto" aria-label="Excluir projeto">
           <mat-icon>delete</mat-icon>
         </button>
-      </div>
-    }
+      }
+    </div>
   </header>
 
   @if (p.descricao) {

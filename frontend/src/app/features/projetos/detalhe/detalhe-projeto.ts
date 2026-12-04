@@ -34,6 +34,7 @@ import { ConfirmarDialog, DadosConfirmarDialog } from '../../../shared/dialogos/
 import { DadosNomeDialog, NomeDialog } from '../../../shared/dialogos/nome-dialog';
 import { LinhaDoTempo } from '../../../shared/linha-do-tempo/linha-do-tempo';
 import { ProjetoDialog } from '../projeto-dialog/projeto-dialog';
+import { DadosResumoDialog, ResumoDialog } from '../resumo-dialog/resumo-dialog';
 
 /** Página do projeto: dados, quadros, equipe e atividade recente. O gestor edita tudo; os demais só consultam. */
 @Component({
@@ -206,6 +207,15 @@ export class DetalheProjeto implements OnInit {
           this.carregarAtividade(true);
         }
       });
+  }
+
+  protected gerarResumo(): void {
+    const projeto = this.projeto()!;
+    this.dialog.open<ResumoDialog, DadosResumoDialog>(ResumoDialog, {
+      data: { projetoId: projeto.id, projetoNome: projeto.nome },
+      width: '680px',
+      autoFocus: false,
+    });
   }
 
   protected excluir(): void {
