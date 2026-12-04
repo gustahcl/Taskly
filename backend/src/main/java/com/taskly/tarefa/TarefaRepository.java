@@ -55,6 +55,13 @@ public interface TarefaRepository extends JpaRepository<Tarefa, Long> {
 			and c.posicao = (select max(c2.posicao) from Coluna c2 where c2.quadro = c.quadro)""")
 	long concluidas(Collection<Long> projetos);
 
+	/** Tarefas do projeto que estão na última coluna do seu quadro, com coluna e responsável. */
+	@Query("""
+			select t from Tarefa t join fetch t.coluna c left join fetch t.responsavel
+			where c.quadro.projeto.id = :projetoId
+			and c.posicao = (select max(c2.posicao) from Coluna c2 where c2.quadro = c.quadro)""")
+	List<Tarefa> concluidasDoProjeto(Long projetoId);
+
 	/** Tarefas com prazo vencido que ainda não chegaram à última coluna do quadro, das mais antigas para as novas. */
 	@Query("""
 			select t from Tarefa t

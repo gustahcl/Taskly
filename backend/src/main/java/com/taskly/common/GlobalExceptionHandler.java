@@ -22,6 +22,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.taskly.auth.CredenciaisInvalidasException;
+import com.taskly.resumo.ResumoIndisponivelException;
 
 /**
  * Converte as exceções em respostas no formato Problem Details (RFC 9457).
@@ -45,6 +46,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(RegraDeNegocioException.class)
 	public ProblemDetail regraDeNegocio(RegraDeNegocioException ex) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+	}
+
+	@ExceptionHandler(ResumoIndisponivelException.class)
+	public ProblemDetail resumoIndisponivel(ResumoIndisponivelException ex) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
 	}
 
 	@ExceptionHandler(CredenciaisInvalidasException.class)

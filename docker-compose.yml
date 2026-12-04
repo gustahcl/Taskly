@@ -37,6 +37,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no arquivo .env}
       TASKLY_ADMIN_EMAIL: ${TASKLY_ADMIN_EMAIL:-}
       TASKLY_ADMIN_SENHA: ${TASKLY_ADMIN_SENHA:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
 
   web:
     profiles: [app]

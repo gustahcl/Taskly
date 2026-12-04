@@ -35,6 +35,11 @@ taskly:
     limite-diario: ${TASKLY_HORAS_LIMITE_DIARIO:12h}
     # Fuso usado para saber que dia é "hoje" (não se apontam horas no futuro).
     fuso: ${TASKLY_FUSO:America/Sao_Paulo}
+  ia:
+    # Chave da API da Anthropic para o resumo semanal com IA. Sem ela, só o botão de resumo fica indisponível.
+    api-key: ${ANTHROPIC_API_KEY:}
+    modelo: ${TASKLY_IA_MODELO:claude-opus-5-5}
+    timeout: ${TASKLY_IA_TIMEOUT:2m}
 
 management:
   endpoints:
